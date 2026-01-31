@@ -1,0 +1,104 @@
+.parent{
+    background-color: brown;
+    padding: 20px;
+    color: white;
+    font-size: 40px;
+    display: flex;
+    gap: 10px;
+    justify-content: space-around;
+    height: 300px;
+    align-items: center;
+}
+.child1{
+    background-color:antiquewhite;
+    color: black;
+    align-self: flex-start;
+    animation: anima 2s ease-in-out infinite;
+    position: fixed;
+    top: 20px;
+    left: 20px;
+}
+
+@keyframes anima{
+    0%{background-color: black;margin-top: -100px;}
+    10%{background-color: brown;}
+    25%{background-color: cadetblue;}
+    50%{background-color: aquamarine;}
+    100%{background-color: antiquewhite;transform: skew(50deg);
+    transition-timing-function: ease-in-out;}
+}
+
+.child2{
+    background-color:burlywood;
+    color: black;
+    position:relative;
+    left: 300px;
+    
+        
+}
+.child2:hover{
+    background-color: beige;
+    color: black;
+    transition-duration: 2s;
+    transition: cubic-bezier();
+    transform: skew(50deg);
+    transition-timing-function: ease-in-out;
+    cursor: pointer;
+
+}
+.child3{
+    background-color: turquoise;
+    color: black;
+    align-self: flex-end;
+     position:relative;
+    left: 300px;
+
+}
+
+.parent1{
+    background-color: brown;
+    padding: 20px;
+    color: white;
+    font-size: 40px;
+    display:grid;
+    grid-template-columns: 200px 200px 200px;
+    column-gap: 10px;
+    grid-template-rows: 50px 100px 50px;
+    justify-content: end;
+    height: 700px;
+
+
+    
+}
+
+.child11{
+    background-color:antiquewhite;
+    color: black;
+    grid-column-start: 1;
+    grid-column-end: 4;
+    
+}
+.child22{
+    background-color:burlywood;
+    color: black;
+   
+
+}
+.child33{
+    background-color: turquoise;
+    color: black;
+   
+
+}
+.child44{
+    background-color: rgb(224, 205, 64);
+    color: black;
+   
+
+}
+.child55{
+    background-color: rgb(64, 224, 104);
+    color: black;
+   
+
+}

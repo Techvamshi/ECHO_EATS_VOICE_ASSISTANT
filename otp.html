@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <script>
+        function otpgen(){
+            let a = Math.random()*10000;
+            let otp = Math.trunc(a);
+
+            alert(`Your otp is ${otp}` )
+
+            let answer = prompt('Enter the otp');
+
+              if(answer == otp){
+                alert('Successfull Login');
+                console.log('Succefffully logged in');
+                return;
+            }
+            else{
+                alert('UnSuccessfull Login');
+                console.log('UnSuccefffully logged in');
+                otpgen()
+
+             }
+
+        }
+        otpgen();
+
+      
+
+        
+    </script>
+</body>
+</html>

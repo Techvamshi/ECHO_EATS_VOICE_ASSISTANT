@@ -1,0 +1,74 @@
+.parent{
+    color: rgb(255, 255, 255);
+    background-color: brown;
+    font-size: 50px;
+    padding: 10px;
+    height: 300px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    flex-grow: 1;
+}
+
+.parent .child1{
+    background-color: antiquewhite;
+    color: black;
+    align-self: flex-start;
+}
+.child2{
+    background-color: rgb(211, 89, 89);
+    
+}
+.parent .child3{
+    background-color: antiquewhite;
+    color: black;
+    align-self: flex-end;
+}
+
+.head1{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 40px;
+}
+
+
+
+.pare{
+    background-color: rgb(187, 53, 53);
+    padding: 5px;
+    display: grid;
+    grid-template-columns: 100px 300px;
+    grid-template-rows:100px ;
+    grid-column-gap:5px;
+    grid-row-gap:10px;
+    justify-content: center;
+   
+
+
+}
+
+.child11{
+    background-color: antiquewhite;
+    grid-column-start: 1;
+    grid-column-end: 3;
+
+}
+.child12{
+    background-color: rgb(255, 112, 112);
+    
+}
+.child13{
+    background-color: rgb(198, 156, 101);
+
+}
+.child14{
+    background-color: rgb(167, 131, 131);
+    
+}
+.child15{
+    background-color: antiquewhite;
+
+}
