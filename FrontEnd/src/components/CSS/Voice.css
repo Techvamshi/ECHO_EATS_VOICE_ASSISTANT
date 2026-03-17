@@ -1,0 +1,10 @@
+.voice{
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background-color: black;
+    z-index: 999;
+    position: fixed;
+    left: 90%;
+    top: 79%;
+}
