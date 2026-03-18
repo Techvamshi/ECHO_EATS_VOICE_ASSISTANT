@@ -40,9 +40,9 @@ const HomePage = () => {
                     </h1>
                     <p>Experience the best cuisine from top restaurants in your city. Fresh, hot, and delivered right to your doorstep in under 20 minutes.</p>
                     <div className='HeroButtons'>
-                        <Link to="/menu">
+                        <a href="#items">
                             <button className='HeroButtonPrimary'>ORDER NOW →</button>
-                        </Link>
+                        </a>
                         <Link to="/about">
                             <button className='HeroButton'>LEARN MORE</button>
                         </Link>
@@ -74,7 +74,7 @@ const HomePage = () => {
                 </div>
             </div>
         </div>
-        <ItemsPage />
+        <ItemsPage  />
         
     </>
 

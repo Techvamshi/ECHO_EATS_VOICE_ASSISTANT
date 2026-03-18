@@ -1,30 +1,18 @@
 import React from 'react'
-import Navbar from './components/Navbar'
-import Footer from './components/Footer'
 import { Outlet } from 'react-router-dom'
+import { GlobalStateProvider } from './context/GlobalStateContext'
+import Navbar from './components/Navbar'
 import VoiceAssistant from './components/VoiceAssistant'
-import { useState } from 'react'
-import { createContext } from 'react'
-
-export const GlobalStateContext = createContext()
+import Footer from './components/Footer'
 
 const App = () => {
-  const [displayCart, setdisplayCart] = useState(false)
-  const store = {
-    displayCart,
-    setdisplayCart,
-  }
-
   return (
-    <GlobalStateContext.Provider value={store}>
+    <GlobalStateProvider>
       <Navbar />
-
-      <VoiceAssistant  />
-
       <Outlet />
-
+      <VoiceAssistant />
       <Footer />
-    </GlobalStateContext.Provider>
+    </GlobalStateProvider>
   )
 }
 
