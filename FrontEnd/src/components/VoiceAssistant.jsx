@@ -1,23 +1,50 @@
-import React from 'react'
-import './CSS/Voice.css'
-import { useState } from 'react'
-import { useContext } from 'react'
+import React, { useState, useContext, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { GlobalStateContext } from '../context/GlobalStateContext';
 import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition';
-import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import './CSS/Voice.css';
+
+const playAudioFromText = async (text) => {
+  try {
+    const encodedText = encodeURIComponent(text);
+    const googleTTSUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&q=${encodedText}&tl=en`;
+    
+    const audio = new Audio(googleTTSUrl);
+    audio.crossOrigin = 'anonymous';
+    
+    return new Promise((resolve, reject) => {
+      audio.onended = resolve;
+      audio.onerror = reject;
+      audio.play().catch(reject);
+    });
+  } catch (error) {
+    console.error('Google TTS failed:', error);
+    throw error;
+  }
+};
 
 const VoiceAssistant = () => {
   const navigate = useNavigate();
-  const { Togg, setTogg, updateQuantity, logout } = useContext(GlobalStateContext)
-  const { transcript, browserSupportsSpeechRecognition, listening, resetTranscript } = useSpeechRecognition();
-  const [aiResponse, setAiResponse] = useState('');
+  const { Togg, setTogg, updateQuantity, logout, login } = useContext(GlobalStateContext);
+  const [isListening, setIsListening] = useState(false);
+  const [assistantResponse, setAssistantResponse] = useState('');
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [processedCommands, setProcessedCommands] = useState([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [speechMethod, setSpeechMethod] = useState('native');
+  const [hasGreeted, setHasGreeted] = useState(false);
   const [foodItems, setFoodItems] = useState([]);
   const [loginStep, setLoginStep] = useState(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [transcriptTimeout, setTranscriptTimeout] = useState(null);
+  const [processedCommands, setProcessedCommands] = useState([]);
+
+  const {
+    transcript,
+    listening,
+    resetTranscript,
+    browserSupportsSpeechRecognition
+  } = useSpeechRecognition();
 
   useEffect(() => {
     const fetchFoodItems = async () => {
@@ -30,23 +57,82 @@ const VoiceAssistant = () => {
       }
     };
     fetchFoodItems();
+    const interval = setInterval(fetchFoodItems, 500);
+    return () => clearInterval(interval);
   }, []);
 
-  const speakText = (text) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-IN';
-      utterance.rate = 1;
-      utterance.pitch = 1;
-      utterance.onstart = () => setIsSpeaking(true);
-      utterance.onend = () => {
-        setIsSpeaking(false);
-      };
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
+  useEffect(() => {
+    const initializeSpeech = () => {
+      if ('speechSynthesis' in window) {
+        try {
+          const voices = speechSynthesis.getVoices();
+          if (voices.length > 0) {
+            console.log('Native speech synthesis available');
+            setSpeechMethod('native');
+          } else {
+            console.log('No voices available, using Google TTS');
+            setSpeechMethod('google');
+          }
+        } catch (error) {
+          console.log('Native speech failed, using Google TTS');
+          setSpeechMethod('google');
+        }
+      } else {
+        console.log('Speech synthesis not supported, using Google TTS');
+        setSpeechMethod('google');
+      }
+    };
+    
+    initializeSpeech();
+    
+    if (!hasGreeted && !Togg) {
+      setTimeout(() => {
+        const greeting = "Hello! I am your voice assistant. How can I help you today?";
+        setAssistantResponse(greeting);
+        speakResponse(greeting);
+        setHasGreeted(true);
+      }, 1000);
     }
-  };
+  }, [hasGreeted, Togg]);
+
+  const speakResponse = useCallback(async (text) => {
+    setIsSpeaking(true);
+    
+    try {
+      if (speechMethod === 'native') {
+        window.speechSynthesis.cancel();
+        
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 0.9;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+        utterance.lang = 'en-IN';
+        
+        utterance.onstart = () => setIsSpeaking(true);
+        utterance.onend = () => {
+          setIsSpeaking(false);
+        };
+        utterance.onerror = () => {
+          setIsSpeaking(false);
+          setSpeechMethod('google');
+          speakResponse(text);
+        };
+        
+        window.speechSynthesis.speak(utterance);
+      } else if (speechMethod === 'google') {
+        try {
+          await playAudioFromText(text);
+          setIsSpeaking(false);
+        } catch (error) {
+          console.error('Google TTS failed:', error);
+          setIsSpeaking(false);
+        }
+      }
+    } catch (error) {
+      console.error('Speech failed:', error);
+      setIsSpeaking(false);
+    }
+  }, [speechMethod]);
 
   const handleLogin = async (email, password) => {
     try {
@@ -61,18 +147,17 @@ const VoiceAssistant = () => {
       const data = await response.json();
       
       if (response.ok) {
-        const { login } = useContext(GlobalStateContext);
         login(data.user);
-        speakText("Login successful");
+        speakResponse("Login successful. How can I help you?");
         setLoginStep(null);
         setLoginEmail('');
         setLoginPassword('');
       } else {
-        speakText("Login failed. Please try again.");
+        speakResponse("Login failed. Please try again.");
         setLoginStep(null);
       }
     } catch (error) {
-      speakText("Login failed. Please try again.");
+      speakResponse("Login failed. Please try again.");
       setLoginStep(null);
     }
   };
@@ -93,6 +178,12 @@ const VoiceAssistant = () => {
               for (const btn of categoryButtons) {
                 if (btn.textContent === commandData.category) {
                   btn.click();
+                  window.dispatchEvent(new CustomEvent('categorySelected', { 
+                    detail: { 
+                      category: commandData.category,
+                      action: 'showCategory'
+                    } 
+                  }));
                   break;
                 }
               }
@@ -115,27 +206,101 @@ const VoiceAssistant = () => {
         
       case 'ORDER':
         if (commandData.items && commandData.items.length > 0) {
+          const updatedItems = [];
           for (const item of commandData.items) {
             const foodItem = foodItems.find(f => 
               f.FoodName.toLowerCase().includes(item.name.toLowerCase())
             );
             if (foodItem) {
-              const currentItem = foodItems.find(f => f.FoodID === foodItem.FoodID);
-              const currentQuantity = currentItem ? currentItem.Quantity : 0;
-              const newQuantity = currentQuantity + item.quantity;
-              await updateQuantity(foodItem.FoodID, newQuantity);
+              for (let i = 0; i < item.quantity; i++) {
+                await updateQuantity(foodItem.FoodID, 1);
+              }
+              updatedItems.push({
+                foodId: foodItem.FoodID,
+                newQuantity: (foodItem.Quantity || 0) + item.quantity
+              });
             }
           }
+          
+          window.dispatchEvent(new CustomEvent('cartUpdated', { 
+            detail: { 
+              updatedItems,
+              action: 'order'
+            } 
+          }));
+        }
+        break;
+
+      case 'REMOVE':
+        if (commandData.items && commandData.items.length > 0) {
+          const updatedItems = [];
+          for (const item of commandData.items) {
+            const foodItem = foodItems.find(f => 
+              f.FoodName.toLowerCase().includes(item.name.toLowerCase())
+            );
+            if (foodItem) {
+              for (let i = 0; i < item.quantity; i++) {
+                await updateQuantity(foodItem.FoodID, -1);
+              }
+              updatedItems.push({
+                foodId: foodItem.FoodID,
+                newQuantity: Math.max(0, (foodItem.Quantity || 0) - item.quantity)
+              });
+            }
+          }
+          
+          window.dispatchEvent(new CustomEvent('cartUpdated', { 
+            detail: { 
+              updatedItems,
+              action: 'remove'
+            } 
+          }));
         }
         break;
 
       case 'LOGOUT':
         await logout();
-        speakText("Logging you out");
+        speakResponse("Logged out successfully");
         break;
         
       default:
         break;
+    }
+  };
+
+  const processVoiceCommand = async (command) => {
+    setIsProcessing(true);
+    try {
+      const response = await fetch('http://localhost:3000/voice', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ transcript: command })
+      });
+      
+      const data = await response.json();
+      
+      if (data.aiResponse) {
+        setAssistantResponse(data.aiResponse.response);
+        speakResponse(data.aiResponse.response);
+        
+        if (data.aiResponse.command === 'NAVIGATE' && data.aiResponse.page === 'login') {
+          setLoginStep('awaiting_email');
+          speakResponse("Please say your email");
+        } else {
+          await handleCommand(data.aiResponse);
+        }
+      } else {
+        setAssistantResponse('Sorry, I encountered an error.');
+        speakResponse('Sorry, I encountered an error.');
+      }
+    } catch (error) {
+      console.error('Error processing voice command:', error);
+      setAssistantResponse('Sorry, I could not connect to the server.');
+      speakResponse('Sorry, I could not connect to the server.');
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -145,11 +310,10 @@ const VoiceAssistant = () => {
     setProcessedCommands(prev => [...prev, text]);
     console.log("Processing transcript:", text);
 
-    // Handle login flow
     if (loginStep === 'awaiting_email') {
       setLoginEmail(text);
       setLoginStep('awaiting_password');
-      speakText("Please say your password");
+      speakResponse("Please say your password");
       return;
     }
 
@@ -159,54 +323,71 @@ const VoiceAssistant = () => {
       return;
     }
     
-    try {
-      const res = await fetch("http://localhost:3000/voice", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ transcript: text })
-      });
-      const data = await res.json();
-      console.log("Server response:", data);
-      
-      if (data.aiResponse) {
-        setAiResponse(data.aiResponse.response);
-        speakText(data.aiResponse.response);
-        
-        if (data.aiResponse.command === 'NAVIGATE' && data.aiResponse.page === 'login') {
-          setLoginStep('awaiting_email');
-          speakText("Please say your email");
-        } else {
-          await handleCommand(data.aiResponse);
-        }
+    await processVoiceCommand(text);
+  };
+
+  useEffect(() => {
+    if (!transcript || !isListening) return;
+    
+    if (transcriptTimeout) {
+      clearTimeout(transcriptTimeout);
+    }
+    
+    const timeout = setTimeout(() => {
+      processTranscript(transcript);
+    }, 2000);
+    
+    setTranscriptTimeout(timeout);
+    
+    return () => {
+      if (transcriptTimeout) {
+        clearTimeout(transcriptTimeout);
       }
-    } catch (err) {
-      console.error(err);
+    };
+  }, [transcript, isListening]);
+
+  const startListening = () => {
+    if (window.speechSynthesis && window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+    
+    setIsListening(true);
+    resetTranscript();
+    SpeechRecognition.startListening({ 
+      continuous: true,
+      language: 'en-IN'
+    });
+  };
+
+  const stopListening = () => {
+    setIsListening(false);
+    SpeechRecognition.stopListening();
+    
+    if (transcript && !processedCommands.includes(transcript)) {
+      processTranscript(transcript);
     }
   };
 
   useEffect(() => {
-    if (!transcript) return;
-    
-    const timer = setTimeout(() => {
-      processTranscript(transcript);
-    }, 1500);
-    
-    return () => clearTimeout(timer);
-  }, [transcript]);
+    if (!listening && transcript && isListening) {
+      const timer = setTimeout(() => {
+        stopListening();
+      }, 1000);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [listening, transcript, isListening]);
 
-  const conti = () => {
-    SpeechRecognition.startListening({ continuous: true, language: 'eng-IN' });
-    setProcessedCommands([]);
+  const openAssistant = () => {
+    setTogg(true);
   };
 
-  const handleC = () => {
-    if (!browserSupportsSpeechRecognition) {
-      return null;
-    }
-    setTogg(true);
-    setAiResponse('');
+  const closeAssistant = () => {
+    window.speechSynthesis.cancel();
+    setTogg(false);
+    setIsListening(false);
+    setAssistantResponse('');
     setProcessedCommands([]);
     setLoginStep(null);
     setLoginEmail('');
@@ -214,57 +395,103 @@ const VoiceAssistant = () => {
     resetTranscript();
   };
 
-  const stopListening = () => {
-    SpeechRecognition.stopListening();
-  };
+  if (!Togg) {
+    return (
+      <div className="voice-assistant-floating">
+        <button
+          className="floating-voice-button"
+          onClick={openAssistant}
+          title="Open Voice Assistant"
+        >
+          <span className="mic-icon">🎤</span>
+          {isSpeaking && <span className="floating-pulse"></span>}
+        </button>
+        {isSpeaking && (
+          <div className="floating-speaking-indicator">
+            🔊 Speaking...
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <>   
-      {Togg ? (
-        <div className="voice-panel">
-          {listening && (
-            <div className="listening-indicator">
-              <div className="wave">
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
-              <span>Listening...</span>
-            </div>
+    <div className="voice-assistant-panel">
+      <div className="voice-header">
+        <h3>🎤 Voice Assistant</h3>
+        <p className="voice-subtitle">
+          {speechMethod === 'google' && ' (Using Google TTS)'}
+        </p>
+      </div>
+      
+      <div className="voice-controls">
+        <button
+          className={`listen-button ${isListening ? 'listening' : ''}`}
+          onClick={isListening ? stopListening : startListening}
+          disabled={isProcessing}
+        >
+          {isListening ? (
+            <>
+              <span className="pulse-icon"></span>
+              Listening... Click to Stop
+            </>
+          ) : isProcessing ? (
+            'Processing...'
+          ) : (
+            '🎤 Start Voice Command'
           )}
-          
-          <h2>{transcript || "Speak now..."}</h2>
-          
-          {aiResponse && (
-            <div className="ai-response">
-              <p>{aiResponse}</p>
-              {isSpeaking && <span className="speaking-indicator">🔊 Speaking...</span>}
+        </button>
+        
+        {isListening && (
+          <div className="listening-indicator">
+            <div className="sound-wave">
+              <div className="bar"></div>
+              <div className="bar"></div>
+              <div className="bar"></div>
+              <div className="bar"></div>
+              <div className="bar"></div>
             </div>
-          )}
-          
-          <div className="button-group">
-            <button onClick={conti}>Start</button>
-            <button onClick={stopListening}>Stop</button>
-            <button onClick={() => {
-              window.speechSynthesis.cancel();
-              setTogg(false);
-              setAiResponse('');
-              setProcessedCommands([]);
-              setLoginStep(null);
-              setLoginEmail('');
-              setLoginPassword('');
-              resetTranscript();
-            }}>✕</button>
+            <span>Speak now...</span>
           </div>
-        </div>
-      ) : (
-        <div className="voice" onClick={handleC}>
-          🎤
+        )}
+        
+        {isProcessing && (
+          <div className="processing-indicator">
+            <div className="spinner"></div>
+            Processing your command...
+          </div>
+        )}
+      </div>
+      
+      {transcript && (
+        <div className="voice-transcript">
+          <div className="transcript-label">You said:</div>
+          <div className="transcript-text">"{transcript}"</div>
         </div>
       )}
-    </>
-  )
-}
+      
+      {assistantResponse && (
+        <div className="assistant-response">
+          <div className="response-label">Assistant:</div>
+          <div className="response-text">{assistantResponse}</div>
+          {isSpeaking && (
+            <div className="speaking-indicator">
+              <span className="sound-icon">🔊</span> 
+              {speechMethod === 'google' ? 'Playing...' : 'Speaking...'}
+            </div>
+          )}
+        </div>
+      )}
+      
+      <div className="voice-tips">
+        <small>
+          💡 <strong>Try saying:</strong> "Go to menu", "Show pizzas", "Add 3 burgers", "Go to cart", "Login", "Logout"
+        </small>
+      </div>
+      
+      <button className="close-button" onClick={closeAssistant}>✕</button>
+    </div>
+  );
+};
 
-export default VoiceAssistant
+export default VoiceAssistant;

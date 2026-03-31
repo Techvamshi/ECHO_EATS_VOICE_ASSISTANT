@@ -35,7 +35,7 @@ app.post("/voice", (req, res) => {
   console.log("User said:", transcript)
   
   const client = new OpenAI({
-    apiKey: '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',
+    apiKey: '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',
     baseURL: "https://api.groq.com/openai/v1",
   })
 
@@ -46,10 +46,9 @@ app.post("/voice", (req, res) => {
   
   IMPORTANT RULES:
   1. The user may say multiple things in one sentence
-  2. You MUST respond to LASTcommand you detect
-  3. IGNORE all other commands previous ones
-  4. If the first command is "show me pizzas", respond with FILTER for Pizza
-  5. Do NOT mention or acknowledge any other commands in your response
+  2. You MUST respond to LAST command you detect
+  3. IGNORE all other previous commands
+  4. Do NOT mention or acknowledge any other commands in your response
   
   Example:
   - User: "show me pizzas show me burgers" → Respond to "show me pizzas" ONLY
@@ -122,7 +121,19 @@ app.post("/voice", (req, res) => {
     "response": "Added to cart"
   }
 
-  6. If command is unclear:
+  6. If user wants to REMOVE an item from cart:
+  {
+    "command": "REMOVE",
+    "items": [
+      {
+        "name": "exact food name",
+        "quantity": number
+      }
+    ],
+    "response": "Removed from cart"
+  }
+
+  7. If command is unclear:
   {
     "command": "UNKNOWN",
     "response": "I didn't understand. Please repeat."

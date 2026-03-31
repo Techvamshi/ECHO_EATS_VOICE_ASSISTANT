@@ -10,7 +10,6 @@ const AboutPage = () => {
       </div>
 
       <div className="about-content">
-        {/* Highlighted Voice Based Section */}
         <div className="highlight-section">
           <div className="highlight-badge">🚀 INNOVATION</div>
           <h2 className="highlight-title">Voice Based Food Ordering System</h2>
@@ -58,7 +57,6 @@ const AboutPage = () => {
           </p>
         </div>
 
-        {/* Team Section - Highlighting the main people */}
         <div className="team-section">
           <h2>Meet Our Team</h2>
           <div className="team-grid">
