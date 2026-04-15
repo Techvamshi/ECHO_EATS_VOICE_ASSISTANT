@@ -35,7 +35,7 @@ app.post("/voice", (req, res) => {
   console.log("User said:", transcript)
   
   const client = new OpenAI({
-    apiKey: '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',
+    apiKey: ' ',
     baseURL: "https://api.groq.com/openai/v1",
   })
 
@@ -196,20 +196,35 @@ app.post("/update-quantity/:id", async (req, res) => {
             database:'voiceassistant',
         })
         
+        const [rows] = await db.execute(
+            `SELECT Quantity FROM FoodItems WHERE FoodID = ?`,
+            [id]
+        )
+        
+        if (rows.length === 0) {
+            await db.end()
+            return res.status(404).json({ error: "Item not found" })
+        }
+        
+        const currentQuantity = rows[0].Quantity || 0
+        const newQuantity = Math.max(0, currentQuantity + quantity) // Ensure quantity doesn't go negative
+        
+        // Update with the new quantity
         await db.execute(
             `UPDATE FoodItems SET Quantity = ? WHERE FoodID = ?`,
-            [quantity, id]
+            [newQuantity, id]
         )
         
         await db.end()
         
         res.json({ 
             success: true, 
-            message: "Quantity updated successfully" 
+            message: "Quantity updated successfully",
+            newQuantity: newQuantity
         })
         
     } catch (error) {
-        console.log("CATCH BLOCK - Unexpected error:", error);
+        console.log("Error updating quantity:", error);
         res.status(500).json({ 
             error: "Server error", 
             details: error.message 

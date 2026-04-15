@@ -72,27 +72,9 @@ const AboutPage = () => {
               </p>
             </div>
 
-            <div className="team-card">
-              <div className="team-icon">👩‍💻</div>
-              <h3>Ramya M</h3>
-              <p className="team-role">Frontend Developer</p>
-              <p className="team-dept">BCA - 3rd Year</p>
-              <p className="team-desc">
-                Designed and developed the user interface, ensuring seamless user experience
-                and responsive design across all devices.
-              </p>
-            </div>
+           
 
-            <div className="team-card">
-              <div className="team-icon">👩‍💻</div>
-              <h3>Lipika D V</h3>
-              <p className="team-role">Backend Developer</p>
-              <p className="team-dept">BCA</p>
-              <p className="team-desc">
-                Built robust backend systems, database architecture, and API integrations
-                to ensure smooth and secure data flow.
-              </p>
-            </div>
+            
           </div>
         </div>
 

@@ -48,7 +48,7 @@ const HomePage = () => {
                         </Link>
                     </div>
                     
-                    {/* New Stats Section */}
+
                     <div className='HeroFeatures'>
                         <div className='feature-item'>
                             <span className='feature-number'>500+</span>

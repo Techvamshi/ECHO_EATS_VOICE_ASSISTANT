@@ -18,16 +18,8 @@ const ItemsPage = () => {
         ? foodData 
         : foodData.filter(item => item.Category === selectedCategory)
 
-    const handleAddToCart = async (item) => {
-        await updateQuantity(item.FoodID, 1)
-    }
-
-    const handleIncreaseQuantity = async (item) => {
-        await updateQuantity(item.FoodID, item.Quantity + 1)
-    }
-
-    const handleDecreaseQuantity = async (item) => {
-        await updateQuantity(item.FoodID, item.Quantity - 1)
+    const handleQuantityChange = async (item, delta) => {
+        await updateQuantity(item.FoodID, delta)
     }
 
     return (
@@ -69,14 +61,14 @@ const ItemsPage = () => {
                             <div className="quantity-controls">
                                 <button 
                                     className="quantity-btn"
-                                    onClick={() => handleDecreaseQuantity(item)}
+                                    onClick={() => handleQuantityChange(item, -1)}
                                 >
                                     -
                                 </button>
                                 <span className="quantity-display">{item.Quantity}</span>
                                 <button 
                                     className="quantity-btn"
-                                    onClick={() => handleIncreaseQuantity(item)}
+                                    onClick={() => handleQuantityChange(item, 1)}
                                 >
                                     +
                                 </button>
@@ -84,7 +76,7 @@ const ItemsPage = () => {
                         ) : (
                             <button 
                                 className="add-btn" 
-                                onClick={() => handleAddToCart(item)}
+                                onClick={() => handleQuantityChange(item, 1)}
                             >
                                 Add
                             </button>

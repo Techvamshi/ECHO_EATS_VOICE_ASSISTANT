@@ -1,11 +1,10 @@
-import React, { useEffect, useState, useContext } from 'react'
+import React, { useEffect, useState, useContext, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import './CSS/Cart.css'
 import { GlobalStateContext } from '../context/GlobalStateContext'
-const RAZORPAY_KEY_ID = 'rzp_live_S0wh2zltLxYs2S';
 
 const CartPage = () => {
-    const { Quantity, setQuantity, isLoggedIn, user } = useContext(GlobalStateContext)
+    const { Quantity, setQuantity, isLoggedIn, user, foodData, updateQuantity, fetchFoodData } = useContext(GlobalStateContext)
     const [cartItems, setCartItems] = useState([])
     const [total, setTotal] = useState(0)
     const [loading, setLoading] = useState(false)
@@ -15,37 +14,37 @@ const CartPage = () => {
     const navigate = useNavigate()
 
     useEffect(() => {
+        const itemsInCart = foodData.filter(item => item.Quantity > 0)
+        setCartItems(itemsInCart)
+        
+        const totalPrice = itemsInCart.reduce((sum, item) => 
+            sum + (parseFloat(item.Price) * item.Quantity), 0
+        )
+        setTotal(totalPrice)
+    }, [foodData]) 
+
+    useEffect(() => {
         if (window.location.hash === '#payment-modal' && isLoggedIn) {
             setShowPaymentModal(true)
         }
     }, [isLoggedIn])
 
-    const fetchCartItems = async () => {
-        try {
-            const res = await fetch("http://localhost:3000/")
-            const allItems = await res.json()
-            
-            const itemsInCart = allItems.filter(item => item.Quantity > 0)
-            setCartItems(itemsInCart)
-            
-            const totalPrice = itemsInCart.reduce((sum, item) => 
-                sum + (parseFloat(item.Price) * item.Quantity), 0
-            )
-            setTotal(totalPrice)
-        } catch (error) {
-            console.error("Error fetching cart items:", error)
+    const handleIncreaseQuantity = async (item) => {
+        await updateQuantity(item.FoodID, 1)
+    }
+
+    const handleDecreaseQuantity = async (item) => {
+        if (item.Quantity > 1) {
+            await updateQuantity(item.FoodID, -1)
+        } else {
+            await handleRemoveItem(item)
         }
     }
 
-    useEffect(() => {
-        fetchCartItems()
-        
-        const intervalId = setInterval(() => {
-            fetchCartItems()
-        }, 300)
-        
-        return () => clearInterval(intervalId)
-    }, [])
+    const handleRemoveItem = async (item) => {
+        const currentQuantity = item.Quantity
+        await updateQuantity(item.FoodID, -currentQuantity)
+    }
 
     const handleCheckout = () => {
         if (!isLoggedIn) {
@@ -62,7 +61,7 @@ const CartPage = () => {
         setLoading(true)
 
         try {
-            const orderResponse = await fetch("http://localhost:3000/create-order", {
+            const orderResponse = await fetch("http://localhost:3000/create-order/", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -82,13 +81,7 @@ const CartPage = () => {
                 setShowOrderPopup(true)
 
                 for (const item of cartItems) {
-                    await fetch(`http://localhost:3000/update-quantity/${item.FoodID}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({ quantity: 0 })
-                    })
+                    await updateQuantity(item.FoodID, -item.Quantity)
                 }
 
                 setTimeout(() => {
@@ -115,157 +108,127 @@ const CartPage = () => {
     }
 
     const handleUPI = async () => {
-        setShowPaymentModal(false)
-        window.location.hash = ''
-        setLoading(true)
+    setShowPaymentModal(false)
+    window.location.hash = ''
+    setLoading(true)
 
-        try {
-            const script = document.createElement('script')
-            script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-            script.onload = async () => {
-                const orderResponse = await fetch("http://localhost:3000/create-order", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        userId: user.user_id,
-                        amount: total,
-                        items: cartItems,
-                        paymentMethod: 'UPI'
+    try {
+        const orderResponse = await fetch("http://localhost:3000/create-order/", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                userId: user.user_id,
+                amount: total,
+                items: cartItems,
+                paymentMethod: 'UPI'
+            })
+        })
+
+        const orderData = await orderResponse.json()
+        
+        if (!orderData.success) {
+            throw new Error(orderData.error || "Failed to create order")
+        }
+
+        if (!window.Razorpay) {
+            await new Promise((resolve, reject) => {
+                const script = document.createElement('script')
+                script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+                script.onload = resolve
+                script.onerror = reject
+                document.body.appendChild(script)
+            })
+        }
+
+        const options = {
+            key: 'rzp_test_SdTWYyzys8e6Zq',
+            amount: total * 100,
+            currency: 'INR',
+            name: 'EchoEats',
+            description: 'Food Order Payment',
+            order_id: orderData.razorpayOrderId,
+            handler: async (response) => {
+                try {
+                    const verifyResponse = await fetch("http://localhost:3000/verify-payment/", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_order_id: response.razorpay_order_id,
+                            razorpay_signature: response.razorpay_signature,
+                            orderId: orderData.orderId
+                        })
                     })
-                })
 
-                const orderData = await orderResponse.json()
+                    const verifyData = await verifyResponse.json()
 
-                if (orderData.success) {
-                    const options = {
-                        key: RAZORPAY_KEY_ID,
-                        amount: total * 100,
-                        currency: 'INR',
-                        name: 'EchoEats',
-                        description: 'Food Order Payment',
-                        order_id: orderData.razorpayOrderId,
-                        handler: async (response) => {
-                            const verifyResponse = await fetch("http://localhost:3000/verify-payment", {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                },
-                                body: JSON.stringify({
-                                    razorpay_payment_id: response.razorpay_payment_id,
-                                    razorpay_order_id: response.razorpay_order_id,
-                                    razorpay_signature: response.razorpay_signature,
-                                    orderId: orderData.orderId
-                                })
-                            })
+                    if (verifyData.success) {
+                        setOrderMessage('Payment successful! Order placed successfully!')
+                        setShowOrderPopup(true)
 
-                            const verifyData = await verifyResponse.json()
-
-                            if (verifyData.success) {
-                                setOrderMessage('Payment successful! Order placed successfully!')
-                                setShowOrderPopup(true)
-
-                                for (const item of cartItems) {
-                                    await fetch(`http://localhost:3000/update-quantity/${item.FoodID}`, {
-                                        method: 'POST',
-                                        headers: {
-                                            'Content-Type': 'application/json',
-                                        },
-                                        body: JSON.stringify({ quantity: 0 })
-                                    })
-                                }
-
-                                setTimeout(() => {
-                                    setOrderMessage('Your order has been delivered! Enjoy your meal! 🍕')
-                                    setShowOrderPopup(true)
-                                    
-                                    setTimeout(() => {
-                                        setShowOrderPopup(false)
-                                    }, 3000)
-                                }, 35000)
-
-                                setTimeout(() => {
-                                    setShowOrderPopup(false)
-                                }, 3000)
-
-                                navigate('/orders')
-                            }
-                        },
-                        prefill: {
-                            name: user.name,
-                            email: user.email
-                        },
-                        theme: {
-                            color: '#a75e3d'
+                        // Clear cart
+                        for (const item of cartItems) {
+                            await updateQuantity(item.FoodID, -item.Quantity)
                         }
-                    }
 
-                    const razorpay = new window.Razorpay(options)
-                    razorpay.open()
+     
+                        setTimeout(() => {
+                            setOrderMessage('Your order has been delivered! Enjoy your meal! 🍕')
+                            setShowOrderPopup(true)
+                            setTimeout(() => {
+                                setShowOrderPopup(false)
+                            }, 3000)
+                        }, 35000)
+
+                    
+                        setTimeout(() => {
+                            setShowOrderPopup(false)
+                        }, 3000)
+
+                        navigate('/orders')
+                    } else {
+                        throw new Error(verifyData.error || "Payment verification failed")
+                    }
+                } catch (error) {
+                    console.error("Verification error:", error)
+                    alert("Payment verification failed: " + error.message)
+                }
+            },
+            prefill: {
+                name: user.name,
+                email: user.email
+            },
+            theme: {
+                color: '#a75e3d'
+            },
+            modal: {
+                ondismiss: () => {
+                    console.log("Payment modal closed")
+                    setLoading(false)
                 }
             }
-            document.body.appendChild(script)
-        } catch (error) {
-            console.error("Payment error:", error)
-            alert("Payment failed")
-        } finally {
+        }
+
+        const razorpay = new window.Razorpay(options)
+        razorpay.on('payment.failed', (response) => {
+            console.error("Payment failed:", response.error)
+            alert(`Payment failed: ${response.error.description}`)
             setLoading(false)
-        }
+        })
+        razorpay.open()
+        
+    } catch (error) {
+        console.error("Payment error:", error)
+        alert("Payment failed: " + error.message)
+        setLoading(false)
+    } finally {
+        
     }
-
-    const handleIncreaseQuantity = async (item) => {
-        try {
-            const newQuantity = item.Quantity + 1
-            const response = await fetch(`http://localhost:3000/update-quantity/${item.FoodID}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ quantity: newQuantity })
-            })
-            if (response.ok) {
-                setQuantity(prev => prev + 1)
-            }
-        } catch (error) {
-            console.error("Error increasing quantity:", error)
-        }
-    }
-
-    const handleDecreaseQuantity = async (item) => {
-        try {
-            const newQuantity = item.Quantity - 1
-            const response = await fetch(`http://localhost:3000/update-quantity/${item.FoodID}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ quantity: newQuantity })
-            })
-            if (response.ok) {
-                setQuantity(prev => prev - 1)
-            }
-        } catch (error) {
-            console.error("Error decreasing quantity:", error)
-        }
-    }
-
-    const handleRemoveItem = async (item) => {
-        try {
-            const response = await fetch(`http://localhost:3000/update-quantity/${item.FoodID}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ quantity: 0 })
-            })
-            if (response.ok) {
-                setQuantity(prev => prev - item.Quantity)
-            }
-        } catch (error) {
-            console.error("Error removing item:", error)
-        }
-    }
+}
 
     return (
         <div className="cart-container">
